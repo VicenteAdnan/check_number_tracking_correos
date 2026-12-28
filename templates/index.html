@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruta Postal · Seguimiento</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#163832;font:15px system-ui}main,header div{max-width:1150px;margin:auto;padding:24px}
+header{background:#103b34;color:white}header div,.row,form,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:21px}header span,a{margin-left:auto}header b:first-letter{color:#ffcd77}
+h1{font-size:32px;letter-spacing:-1px;margin:10px 0}p,small{color:#526a65}
+section,details{background:white;border:1px solid #dae3df;border-radius:14px;padding:18px;margin:12px 0}
+button,input,select,.upload{padding:11px 14px;border:1px solid #cbdad5;border-radius:8px;font:inherit;color:inherit;background:white;max-width:100%}
+button,.upload,a{cursor:pointer;color:#096857;font-weight:600}form button,.upload{background:#096857;color:white}
+nav{margin:28px 0 16px}nav button{margin-left:auto}summary{cursor:pointer;display:grid;grid-template-columns:1.1fr 1fr 1.5fr 1fr;gap:12px;align-items:center}
+em{font-style:normal;background:#fff0ce;border-radius:16px;padding:6px 12px;width:fit-content;font-size:13px}
+.done{background:#cff1e1}li{padding:8px}strong{color:#9a4313}output{display:block;margin-top:10px}
+@media(max-width:740px){summary{grid-template-columns:1fr 1fr}main{padding:12px}header span{display:none}}
+</style>
+<header><div><b>◈ Ruta Postal</b><span>Correos de México</span></div></header>
+<main><h1>Seguimiento de paquetes</h1>
+<p>{{items|length}} guías · {{items|selectattr('status','eq','Recogido')|list|length}} recogidas · {{items|selectattr('status','eq','Entregado')|list|length}} entregadas sin confirmar recogida</p>
+<section><div class="row"><form action="/guias"><input name="code" placeholder="Número de guía" required maxlength="13" aria-label="Guía"><select name="year" aria-label="Ejercicio">{% for n in range(3) %}<option>{{year-n}}</option>{% endfor %}</select><button>Agregar guía</button></form>
+<a href="/plantilla.xlsx">Descargar plantilla</a><button onclick="excel.click()">Importar Excel</button>
+<input id="excel" hidden type="file" accept=".xlsx"></div><output id="notice" role="status"></output></section>
+<nav><input type="search" id="query" placeholder="Buscar guía o ubicación"><select id="state" aria-label="Estado"><option value="">Todos los estados</option>{% for s in ['Pendiente','En seguimiento','En oficina','Entregado','Recogido','Revisar','Con aviso'] %}<option>{{s}}</option>{% endfor %}</select>
+<button onclick="post('/actualizar/0')">↻ Actualizar activas</button></nav>
+<div id="list">
+{% for i in items %}
+<details data-status="{{i.status}}" data-error="{{1 if i.error else 0}}" id="p{{i.id}}">
+<summary><b>▸ {{i.code}}<br><small>{{i.year}}</small></b><em class="{{'done' if i.status in ['Entregado','Recogido'] else ''}}">{{i.status}}</em>
+<span>{{i.history[-1].location if i.history else 'Sin ubicación'}}</span>
+<small>{{'En cola' if i.queued else 'Última consulta'}}<br>{{i.checked or ''}}{% if i.error %}<br><strong>{{i.error}}</strong>{% endif %}</small></summary>
+<ol>{% for event in i.history|reverse %}<li><small>{{event.date}} · {{event.location}}</small><br>{{event.message}}</li>{% endfor %}</ol>
+<button onclick="post('/actualizar/{{i.id}}')">Consultar de nuevo</button></details>
+{% else %}<section>Agrega una guía o importa un archivo .xlsx para ver aquí los movimientos.</section>{% endfor %}
+</div><p>Consultas en hora de Ciudad de México. La ubicación corresponde al último movimiento conocido. Abre una guía para ver su historial.</p></main>
+<script>
+const $=id=>document.getElementById(id)
+function filter(){for(const d of document.querySelectorAll('details')){
+ const s=$('state').value
+ d.hidden=!!((s && (s==='Con aviso'?d.dataset.error!=='1':s!==d.dataset.status)) || !d.textContent.toLowerCase().includes($('query').value.toLowerCase()))
+}}
+$('query').oninput=$('state').onchange=filter
+async function update(){
+ const res=await fetch('/')
+ if(!res.ok)throw Error()
+ const doc=new DOMParser().parseFromString(await res.text(),'text/html')
+ for(const d of document.querySelectorAll('details[open]'))doc.getElementById(d.id)?.setAttribute('open','')
+ $('list').replaceWith(doc.getElementById('list'))
+ document.querySelector('p').textContent=doc.querySelector('p').textContent
+ filter()
+}
+async function post(url,body){
+ try{
+ const res=await fetch(url,{method:'POST',body,headers:{'X-Tracking':'1'}})
+ $('notice').textContent=res.status===413?'Máximo 3 MB':await res.text()
+ if(res.ok)await update()
+ }catch{$('notice').textContent='No se pudo actualizar. Revisa la conexión.'}
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();post('/guias',new FormData(e.target))}
+$('excel').onchange=e=>{if(e.target.files.length){const data=new FormData();data.append('excel',e.target.files[0]);post('/guias',data);e.target.value=''}}
+setInterval(()=>{if(!document.hidden)update().catch(()=>$('notice').textContent='Sin conexión')},15000)
+</script></html>

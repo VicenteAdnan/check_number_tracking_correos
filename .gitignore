@@ -1,0 +1,6 @@
+.deps/
+.env
+__pycache__/
+*.xlsx
+.venv/
+*.pem

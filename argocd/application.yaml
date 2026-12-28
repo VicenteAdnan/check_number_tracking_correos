@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ruta-postal
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/VicenteAdnan/check_number_tracking_correos.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ruta-postal
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions: [CreateNamespace=true]

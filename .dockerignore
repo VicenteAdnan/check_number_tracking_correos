@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!templates/
+!templates/**
+!app.py
+!tracking.py

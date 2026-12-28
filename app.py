@@ -29,6 +29,9 @@ def initialize():
             status text DEFAULT 'Pendiente', history jsonb DEFAULT '[]',
             checked timestamptz, due timestamptz DEFAULT now(), error text,
             UNIQUE(code, year))""")
+        conn.execute("""ALTER TABLE packages
+            ADD COLUMN IF NOT EXISTS recipient text,
+            ADD COLUMN IF NOT EXISTS description text""")
         conn.execute("""CREATE TABLE IF NOT EXISTS snapshots(
             package integer REFERENCES packages, queried timestamptz DEFAULT now(),
             history jsonb NOT NULL, PRIMARY KEY(package, queried))""")
@@ -68,8 +71,10 @@ def index():
 def template():
     book = Workbook()
     sheet = book.active
-    sheet.append(["Guía", "Año"])
-    sheet.column_dimensions["A"].width = 24
+    sheet.append(["Guía", "Año", "Destinatario", "Descripción"])
+    for column, width in zip("ABCD", (24, 12, 36, 56)):
+        sheet.column_dimensions[column].width = width
+    sheet.freeze_panes = "A2"
     for n in range(2, 1002):
         sheet.cell(n, 1).number_format = "@"
     output = BytesIO()
@@ -82,15 +87,24 @@ def template():
 def add():
     file = request.files.get("excel")
     try:
-        rows = spreadsheet(file.stream) if file else [shipment(request.form.get("code"), request.form.get("year"))]
+        if file:
+            rows = spreadsheet(file.stream)
+        else:
+            key = shipment(request.form.get("code"), request.form.get("year"))
+            rows = [(*key, request.form.get("recipient", "").strip() or None,
+                     request.form.get("description", "").strip() or None)]
     except ValueError as exc:
         return str(exc) if str(exc).startswith(("Revisa", "Fila", "Usa", "Falta", "Excel", "Máximo", "El archivo")) else "Excel inválido", 400
     except Exception:
         return "No se pudo leer el archivo .xlsx", 400
     with db() as conn:
         with conn.cursor() as cur:
-            cur.executemany("INSERT INTO packages(code,year) VALUES(%s,%s) ON CONFLICT DO NOTHING", rows)
-            return f"{cur.rowcount} nuevas de {len(rows)} guías únicas."
+            cur.executemany("""INSERT INTO packages(code,year,recipient,description)
+                VALUES(%s,%s,%s,%s) ON CONFLICT(code,year) DO UPDATE SET
+                recipient=COALESCE(EXCLUDED.recipient, packages.recipient),
+                description=COALESCE(EXCLUDED.description, packages.description)
+                WHERE EXCLUDED.recipient IS NOT NULL OR EXCLUDED.description IS NOT NULL""", rows)
+            return f"Guías únicas procesadas: {len(rows)}."
 
 
 @app.post("/actualizar/<int:key>")

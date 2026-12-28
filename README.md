@@ -12,7 +12,7 @@ Abre http://localhost:8000 con usuario **admin** y APP_PASSWORD. Espera a que el
 
 ## Uso
 
-Descarga la plantilla desde el panel. En la primera hoja pon **Guía** como texto (6 a 13 caracteres alfanuméricos) y **Año** opcional. Se usa el año actual de Ciudad de México por defecto y se aceptan los dos anteriores. Máximo 1000 filas, 3 MB y columnas dentro de las primeras 50. Evita fórmulas. Un error de validación rechaza todo el lote. Las entradas repetidas por guía y año se omiten.
+Descarga la plantilla desde el panel. En la primera hoja pon **Guía** como texto (6 a 13 caracteres alfanuméricos) y **Año** opcional. Se usa el año actual de Ciudad de México por defecto y se aceptan los dos anteriores. Máximo 1000 filas, 3 MB y columnas dentro de las primeras 50. Evita fórmulas. Un error de validación rechaza todo el lote. Las columnas **Destinatario** y **Descripción** son opcionales y se pueden buscar en el panel. Al repetir guía y año, el último valor no vacío de cada campo actualiza el registro sin borrar el historial. Solo se envían la guía y el año a Correos.
 
 El proceso consulta en serie con cuatro segundos de pausa. Actualiza cada seis horas y reintenta errores y consultas sin resultados cada hora. Conserva los últimos movimientos disponibles y guarda en snapshots cada cambio del historial. El panel consulta la base cada 15 segundos. La última consulta incluye intentos fallidos.
 

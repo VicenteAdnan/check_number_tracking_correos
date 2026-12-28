@@ -40,18 +40,25 @@ def spreadsheet(stream):
         if guide is None:
             raise ValueError("Falta la columna Guía en la primera fila.")
         year = next((i for i, f in enumerate(fields) if f in ("ano", "ejercicio")), None)
-        result = set()
+        columns = {name: i for i, name in enumerate(fields)}
+        result = {}
         for n, row in enumerate(rows, 2):
             if n > 1001:
                 raise ValueError("Máximo 1000 filas de datos.")
             if row[guide] is not None:
                 try:
-                    result.add(shipment(row[guide], row[year] if year is not None else None))
+                    key = shipment(row[guide], row[year] if year is not None else None)
+                    metadata = result.setdefault(key, [None, None])
+                    for index, name in enumerate(("destinatario", "descripcion")):
+                        if name in columns:
+                            value = row[columns[name]]
+                            if value is not None and str(value).strip():
+                                metadata[index] = str(value).strip()
                 except ValueError as exc:
                     raise ValueError(f"Fila {n}. {exc}") from exc
         if not result:
             raise ValueError("El archivo no contiene guías.")
-        return sorted(result)
+        return [(*key, *result[key]) for key in sorted(result)]
     finally:
         book.close()
 

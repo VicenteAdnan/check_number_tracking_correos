@@ -13,21 +13,26 @@ nav{margin:28px 0 16px}nav button{margin-left:auto}summary{cursor:pointer;displa
 em{font-style:normal;background:#fff0ce;border-radius:16px;padding:6px 12px;width:fit-content;font-size:13px}
 .done{background:#cff1e1}li{padding:8px}strong{color:#9a4313}output{display:block;margin-top:10px}
 @media(max-width:740px){summary{grid-template-columns:1fr 1fr}main{padding:12px}header span{display:none}}
+details{overflow-wrap:anywhere}#query{width:320px}
 </style>
 <header><div><b>◈ Ruta Postal</b><span>Correos de México</span></div></header>
 <main><h1>Seguimiento de paquetes</h1>
 <p>{{items|length}} guías · {{items|selectattr('status','eq','Recogido')|list|length}} recogidas · {{items|selectattr('status','eq','Entregado')|list|length}} entregadas sin confirmar recogida</p>
-<section><div class="row"><form action="/guias"><input name="code" placeholder="Número de guía" required maxlength="13" aria-label="Guía"><select name="year" aria-label="Ejercicio">{% for n in range(3) %}<option>{{year-n}}</option>{% endfor %}</select><button>Agregar guía</button></form>
+<section><div class="row"><form action="/guias"><input name="code" placeholder="Número de guía" required maxlength="13" aria-label="Guía"><select name="year" aria-label="Ejercicio">{% for n in range(3) %}<option>{{year-n}}</option>{% endfor %}</select>
+<input name="recipient" placeholder="Destinatario" aria-label="Destinatario">
+<input name="description" placeholder="Descripción" aria-label="Descripción">
+<button>Guardar guía</button></form>
 <a href="/plantilla.xlsx">Descargar plantilla</a><button onclick="excel.click()">Importar Excel</button>
 <input id="excel" hidden type="file" accept=".xlsx"></div><output id="notice" role="status"></output></section>
-<nav><input type="search" id="query" placeholder="Buscar guía o ubicación"><select id="state" aria-label="Estado"><option value="">Todos los estados</option>{% for s in ['Pendiente','En seguimiento','En oficina','Entregado','Recogido','Revisar','Con aviso'] %}<option>{{s}}</option>{% endfor %}</select>
+<nav><input type="search" id="query" placeholder="Buscar guía, nombre o descripción"><select id="state" aria-label="Estado"><option value="">Todos los estados</option>{% for s in ['Pendiente','En seguimiento','En oficina','Entregado','Recogido','Revisar','Con aviso'] %}<option>{{s}}</option>{% endfor %}</select>
 <button onclick="post('/actualizar/0')">↻ Actualizar activas</button></nav>
 <div id="list">
 {% for i in items %}
 <details data-status="{{i.status}}" data-error="{{1 if i.error else 0}}" id="p{{i.id}}">
-<summary><b>▸ {{i.code}}<br><small>{{i.year}}</small></b><em class="{{'done' if i.status in ['Entregado','Recogido'] else ''}}">{{i.status}}</em>
+<summary><b>▸ {{i.code}}<br><small>{{i.year}}</small>{% if i.recipient %}<br>{{i.recipient}}{% endif %}</b><em class="{{'done' if i.status in ['Entregado','Recogido'] else ''}}">{{i.status}}</em>
 <span>{{i.history[-1].location if i.history else 'Sin ubicación'}}</span>
 <small>{{'En cola' if i.queued else 'Última consulta'}}<br>{{i.checked or ''}}{% if i.error %}<br><strong>{{i.error}}</strong>{% endif %}</small></summary>
+{% if i.description %}<div><b>Descripción</b> · {{i.description}}</div>{% endif %}
 <ol>{% for event in i.history|reverse %}<li><small>{{event.date}} · {{event.location}}</small><br>{{event.message}}</li>{% endfor %}</ol>
 <button onclick="post('/actualizar/{{i.id}}')">Consultar de nuevo</button></details>
 {% else %}<section>Agrega una guía o importa un archivo .xlsx para ver aquí los movimientos.</section>{% endfor %}

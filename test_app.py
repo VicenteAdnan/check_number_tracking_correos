@@ -24,11 +24,20 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.client.post("/guias", auth=("admin", "test")).status_code, 403)
         response = self.client.get("/plantilla.xlsx", **self.auth)
         book = load_workbook(BytesIO(response.data))
+        self.assertEqual([c.value for c in book.active[1]], ["Guía", "Año", "Destinatario", "Descripción"])
+        book.active["C2"] = "Ana Pérez"
+        book.active["D3"] = "Libros"
         for row in (2, 3):
             book.active.cell(row, 1, "001234567")
         buf = BytesIO()
         book.save(buf)
-        self.assertEqual([x[0] for x in spreadsheet(buf)], ["001234567"])
+        rows = spreadsheet(buf)
+        self.assertEqual([x[0] for x in rows], ["001234567"])
+        self.assertEqual(rows[0][2:], ("Ana Pérez", "Libros"))
+        book.active.delete_cols(3, 2)
+        legacy = BytesIO()
+        book.save(legacy)
+        self.assertEqual(spreadsheet(legacy)[0][2:], (None, None))
 
     def test_status(self):
         self.assertEqual(classify("Entregado"), "Entregado")
@@ -46,8 +55,8 @@ class Tests(unittest.TestCase):
     @unittest.skipUnless(os.getenv("TEST_DB") == "1", "Requiere PostgreSQL de pruebas vacío")
     def test_flow(self):
         initialize()
-        for _ in range(2):
-            self.assertEqual(self.client.post("/guias", data={"code":"ZZ000000000ZZ"}, **self.auth).status_code, 200)
+        for data in ({"recipient": "Ana"}, {"description": "Libros"}, {}):
+            self.assertEqual(self.client.post("/guias", data={"code":"ZZ000000000ZZ", **data}, **self.auth).status_code, 200)
         with db() as conn:
             conn.autocommit = True
             with patch("app.lookup", return_value=events(HTML)):
@@ -60,4 +69,6 @@ class Tests(unittest.TestCase):
                 self.assertTrue(process(conn))
             page = self.client.get("/", **self.auth)
             self.assertIn(b"Puebla", page.data)
+            self.assertIn(b"Ana", page.data)
+            self.assertIn(b"Libros", page.data)
             self.assertIn(b"Error al consultar", page.data)

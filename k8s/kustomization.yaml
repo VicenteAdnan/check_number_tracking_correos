@@ -4,4 +4,4 @@ resources: [db.yaml, app.yaml]
 images:
   - name: ruta-postal
     newName: ghcr.io/vicenteadnan/check_number_tracking_correos
-    newTag: '027455c6c0d2abe09481daf147baa7db2ee59e6b'
+    newTag: 'd4618d656623dac6d9b59cb33600427f605e7620'

@@ -48,6 +48,11 @@ class Tests(unittest.TestCase):
 
     def test_parse(self):
         self.assertEqual(events(HTML)[-1][1], "Puebla")
+        numbered = HTML.replace("ventanilla</td>", "ventanilla</td><td>1</td>").replace(
+            "tránsito</td>", "tránsito</td><td>2</td>")
+        self.assertEqual(events(numbered)[-1][1], "CDMX")
+        self.assertEqual(classify("Entrega"), "Entregado")
+        self.assertEqual(classify("Envío disponible en Oficina de Correos."), "En oficina")
         self.assertEqual(events('<span id="lblMensaje">No se encontró información</span>'), [])
         with self.assertRaises(ValueError):
             events("error")

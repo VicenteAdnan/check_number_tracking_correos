@@ -69,9 +69,10 @@ def classify(message):
         return "Revisar"
     if re.search(r"^(?:envio |paquete )?recogid[oa] (?:por (?:el )?destinatario|en (?:ventanilla|oficina))", s) or s.startswith("entregado en ventanilla"):
         return "Recogido"
-    if re.match(r"^(?:envio |paquete )?entregad[oa]\b|^entrega realizada\b", s):
+    if s == "entrega" or re.match(r"^(?:envio |paquete )?entregad[oa]\b|^entrega realizada\b", s):
         return "Entregado"
-    if "disponible para" in s or "en espera de ser recogido" in s or "listo para recoger" in s:
+    if ("disponible en oficina de correos" in s or "disponible para" in s
+            or "en espera de ser recogido" in s or "listo para recoger" in s):
         return "En oficina"
     return "En seguimiento"
 
@@ -82,6 +83,7 @@ def events(html):
     if notice and "no se encontro informacion" in normalize(notice.text):
         return []
     result = []
+    sequence = []
     for tr in page.select("tr"):
         cells = [" ".join(c.stripped_strings) for c in tr.find_all("td", recursive=False)]
         if len(cells) < 3 or not re.match(r"^\d{2}[/.-]\d{2}[/.-]\d{4}", cells[0]):
@@ -92,9 +94,14 @@ def events(html):
         if len(cells) < 2 or not cells[1]:
             raise ValueError
         fmt = "%d/%m/%Y" + ["", " %H:%M", " %H:%M:%S"][date.count(":")]
+        if len(cells) >= 3 and cells[-1].isdecimal():
+            sequence.append(int(cells[-1]))
         result.append((datetime.strptime(date, fmt), cells[0], cells[1]))
     if not result:
         raise ValueError("Respuesta desconocida")
+    # Correos numera los movimientos. La hora de origen puede estar en otro huso.
+    if len(set(sequence)) == len(result):
+        return [event for _, event in sorted(zip(sequence, result))]
     return sorted(result, key=lambda e: e[0])
 
 
